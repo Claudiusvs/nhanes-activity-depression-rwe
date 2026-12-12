@@ -6,7 +6,7 @@ prev_active,0.1799
 prev_inactive,0.2663
 max_abs_smd_unadjusted,0.536
 max_abs_smd_matched,0.047
-max_abs_smd_iptw,0.032
+max_abs_smd_iptw,0.016
 evalue_point,1.8207
 evalue_ci,1.3852
-max_iptw_weight,2.854
+max_iptw_weight,5.5184

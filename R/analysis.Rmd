@@ -1,0 +1,152 @@
+---
+title: "Physical activity and depressive symptoms in US adults: a propensity-score analysis of NHANES 2009–2012"
+output:
+  html_document:
+    toc: true
+    df_print: kable
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.width = 7)
+library(MatchIt)
+library(WeightIt)
+library(cobalt)
+library(sandwich)
+library(lmtest)
+library(ggplot2)
+set.seed(2026)
+```
+
+## 1. Population
+
+The NHANES teaching data set (R package `NHANES`) was resampled from the survey and repeats some participants, so one row per ID is kept. The analysis uses adults aged 20 or older with complete data (complete-case analysis).
+
+```{r population}
+load(file.path("..", "data", "NHANES.rda"))
+d0 <- NHANES[!duplicated(NHANES$ID), ]
+covs <- c("Age", "Gender", "Race1", "Education", "Poverty", "BMI",
+          "Smoke100", "Alcohol12PlusYr", "Diabetes", "SurveyYr")
+adults <- d0[d0$Age >= 20, ]
+d <- adults[complete.cases(adults[, c(covs, "PhysActive", "Depressed")]), ]
+d$treat   <- as.integer(d$PhysActive == "Yes")
+d$outcome <- as.integer(d$Depressed %in% c("Several", "Most"))
+d <- droplevels(as.data.frame(d))
+
+flow <- data.frame(
+  step = c("Rows in NHANES teaching data (2009-2012)", "Unique participants",
+           "Adults aged 20 or older", "Complete data on exposure, outcome and covariates"),
+  n = c(nrow(NHANES), nrow(d0), nrow(adults), nrow(d)))
+flow
+table(Active = d$treat, Depressive_symptoms = d$outcome)
+```
+
+## 2. Propensity-score model
+
+Logistic regression of the exposure on all confounders, with quadratic terms for age and BMI.
+
+```{r ps}
+ps_formula <- treat ~ Age + I(Age^2) + Gender + Race1 + Education + Poverty +
+  BMI + I(BMI^2) + Smoke100 + Alcohol12PlusYr + Diabetes + SurveyYr
+```
+
+## 3. Matching (ATT)
+
+1:1 nearest-neighbour matching on the logit of the propensity score, without replacement, in random order, with a caliper of 0.2 SD of the logit (Austin, 2011).
+
+```{r match}
+m <- matchit(ps_formula, data = d, method = "nearest", distance = "glm",
+             link = "linear.logit", caliper = 0.2, std.caliper = TRUE,
+             m.order = "random", replace = FALSE)
+m
+md <- match.data(m)
+```
+
+## 4. Weighting (ATE)
+
+Stabilized inverse probability of treatment weights from the same propensity model. Standard errors from M-estimation account for the estimation of the weights.
+
+```{r weight}
+w <- weightit(ps_formula, data = d, method = "glm", estimand = "ATE", stabilize = TRUE)
+summary(w)
+```
+
+## 5. Covariate balance
+
+Target: absolute standardized mean difference below 0.1.
+
+```{r balance, fig.height = 6}
+bal <- bal.tab(treat ~ Age + Gender + Race1 + Education + Poverty + BMI + Smoke100 +
+                 Alcohol12PlusYr + Diabetes + SurveyYr,
+               data = d, weights = list(Matched = m$weights,
+                                        IPTW = w$weights),
+               s.d.denom = "pooled", binary = "std", un = TRUE, thresholds = c(m = 0.1))
+bal
+lp <- love.plot(bal, abs = TRUE, thresholds = c(m = 0.1), var.order = "unadjusted",
+                stars = "none", sample.names = c("Unadjusted", "Matched", "IPTW"))
+lp
+ggsave(file.path("..", "figures", "love_plot_R.png"), lp, width = 7, height = 6, dpi = 150)
+bal.plot(m, var.name = "distance", which = "both", type = "histogram", mirror = TRUE)
+```
+
+## 6. Effect estimates
+
+Risk difference (identity link), risk ratio (log link, Poisson with robust variance) and odds ratio (logit link).
+
+```{r effects}
+tidy_est <- function(est, se, exp_it, p) {
+  est <- unname(est); se <- unname(se); p <- unname(p)
+  lo <- est - 1.96 * se; hi <- est + 1.96 * se
+  if (exp_it) { est <- exp(est); lo <- exp(lo); hi <- exp(hi) }
+  c(estimate = est, ci_low = lo, ci_high = hi, p = p)
+}
+fams <- list("Risk difference" = list(gaussian(), FALSE),
+             "Risk ratio"      = list(poisson(link = "log"), TRUE),
+             "Odds ratio"      = list(binomial(), TRUE))
+
+crude <- t(sapply(fams, function(f) {
+  fit <- glm(outcome ~ treat, data = d, family = f[[1]])
+  ct <- coeftest(fit, vcov = vcovHC(fit, type = "HC1"))["treat", ]
+  tidy_est(ct[1], ct[2], f[[2]], ct[4])
+}))
+
+matched <- t(sapply(fams, function(f) {
+  fit <- glm(outcome ~ treat, data = md, weights = weights, family = f[[1]])
+  ct <- coeftest(fit, vcov = vcovCL, cluster = ~subclass)["treat", ]
+  tidy_est(ct[1], ct[2], f[[2]], ct[4])
+}))
+
+iptw <- t(sapply(fams, function(f) {
+  fit <- glm_weightit(outcome ~ treat, data = d, weightit = w, family = f[[1]])
+  ct <- summary(fit)$coefficients["treat", ]
+  tidy_est(ct[1], ct[2], f[[2]], ct[4])
+}))
+
+effects <- rbind(
+  data.frame(analysis = "Crude", measure = rownames(crude), crude),
+  data.frame(analysis = "PS matched (ATT)", measure = rownames(matched), matched),
+  data.frame(analysis = "IPTW (ATE)", measure = rownames(iptw), iptw))
+rownames(effects) <- NULL
+dir.create(file.path("..", "results", "R"), showWarnings = FALSE, recursive = TRUE)
+write.csv(effects, file.path("..", "results", "R", "effects.csv"), row.names = FALSE)
+knitr::kable(effects, digits = 3)
+```
+
+## 7. Sensitivity to unmeasured confounding
+
+E-value for the matched risk ratio (VanderWeele & Ding, 2017).
+
+```{r evalue}
+evalue <- function(rr) { rr <- ifelse(rr < 1, 1 / rr, rr); rr + sqrt(rr * (rr - 1)) }
+rr <- matched["Risk ratio", ]
+ci_limit <- if (rr["estimate"] < 1) rr["ci_high"] else rr["ci_low"]
+c(E_value_point = unname(evalue(rr["estimate"])),
+  E_value_CI = if (rr["ci_low"] <= 1 && rr["ci_high"] >= 1) 1 else unname(evalue(ci_limit)))
+```
+
+## Limitations
+
+See the README: cross-sectional data (reverse causation likely), a resampled teaching data set without the complex survey design, self-reported single-item outcome, and complete-case analysis.
+
+```{r session}
+sessionInfo()
+```

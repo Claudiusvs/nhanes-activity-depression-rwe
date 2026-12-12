@@ -3,8 +3,8 @@
 Observational analysis with propensity-score methods:
   1. Cohort definition and complete-case selection
   2. Propensity-score model (logistic regression)
-  3. 1:1 nearest-neighbour matching with caliper, plus inverse probability of
-     treatment weighting (IPTW) as a second estimator
+  3. 1:1 nearest-neighbour matching with caliper, plus stabilized inverse
+     probability of treatment weighting (IPTW) as a second estimator
   4. Covariate balance (standardized mean differences)
   5. Outcome models: risk difference, risk ratio, odds ratio
   6. Sensitivity to unmeasured confounding (E-value)
@@ -120,13 +120,11 @@ def effect(df, cluster=None):
 
 
 def iptw_weights(d):
-    """Stabilized ATE weights from a fresh PS fit, truncated at the
-    1st/99th percentile."""
+    """Stabilized ATE weights from a fresh PS fit (no truncation)."""
     ps = smf.glm(PS_FORMULA, data=d, family=sm.families.Binomial()).fit().predict(d)
     t = d.treat.to_numpy()
     p1 = t.mean()
-    w = np.where(t == 1, p1 / ps, (1 - p1) / (1 - ps))
-    return np.clip(w, *np.percentile(w, [1, 99]))
+    return np.where(t == 1, p1 / ps, (1 - p1) / (1 - ps))
 
 
 def iptw_point(d, w):

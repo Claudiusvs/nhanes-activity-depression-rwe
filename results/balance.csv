@@ -1,24 +1,24 @@
 ,SMD unadjusted,SMD matched,SMD IPTW
-Age,-0.388,-0.023,-0.017
-Poverty,0.424,-0.012,0.026
-BMI,-0.314,0.019,-0.019
-Gender_female,-0.1,0.013,-0.015
-Gender_male,0.1,-0.013,0.015
-Race1_Black,-0.111,0.004,-0.008
-Race1_Hispanic,-0.082,0.016,-0.008
-Race1_Mexican,-0.137,-0.034,-0.003
-Race1_Other,0.099,0.015,-0.005
-Race1_White,0.149,0.002,0.014
-Education_8th Grade,-0.25,-0.034,-0.003
-Education_9 - 11th Grade,-0.329,-0.026,-0.016
-Education_College Grad,0.536,-0.017,0.032
-Education_High School,-0.218,0.002,-0.01
-Education_Some College,0.062,0.047,-0.008
-Smoke100_No,0.168,-0.03,0.014
-Smoke100_Yes,-0.168,0.03,-0.014
-Alcohol12PlusYr_No,-0.249,0.004,-0.012
-Alcohol12PlusYr_Yes,0.249,-0.004,0.012
-Diabetes_No,0.215,0.005,0.013
-Diabetes_Yes,-0.215,-0.005,-0.013
-SurveyYr_2009_10,-0.045,-0.008,-0.002
-SurveyYr_2011_12,0.045,0.008,0.002
+Age,-0.388,-0.023,0.001
+Poverty,0.424,-0.012,0.009
+BMI,-0.314,0.019,0.004
+Gender_female,-0.1,0.013,-0.01
+Gender_male,0.1,-0.013,0.01
+Race1_Black,-0.111,0.004,-0.006
+Race1_Hispanic,-0.082,0.016,-0.007
+Race1_Mexican,-0.137,-0.034,0.002
+Race1_Other,0.099,0.015,-0.016
+Race1_White,0.149,0.002,0.016
+Education_8th Grade,-0.25,-0.034,0.003
+Education_9 - 11th Grade,-0.329,-0.026,0.0
+Education_College Grad,0.536,-0.017,0.013
+Education_High School,-0.218,0.002,-0.007
+Education_Some College,0.062,0.047,-0.007
+Smoke100_No,0.168,-0.03,0.003
+Smoke100_Yes,-0.168,0.03,-0.003
+Alcohol12PlusYr_No,-0.249,0.004,0.003
+Alcohol12PlusYr_Yes,0.249,-0.004,-0.003
+Diabetes_No,0.215,0.005,0.003
+Diabetes_Yes,-0.215,-0.005,-0.003
+SurveyYr_2009_10,-0.045,-0.008,0.009
+SurveyYr_2011_12,0.045,0.008,-0.009
